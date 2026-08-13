@@ -13,7 +13,7 @@ export function SiteFooter() {
 
   return (
     <footer className="mt-20 border-t border-[var(--border)]">
-      <div className="mx-auto flex max-w-3xl flex-col gap-3 px-4 py-8 text-sm text-[var(--fg-muted)] sm:flex-row sm:items-center sm:justify-between sm:px-6">
+      <div className="mx-auto flex max-w-5xl flex-col gap-3 px-4 py-8 text-sm text-[var(--fg-muted)] sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <p>
           © {new Date().getFullYear()} {author.name}
         </p>

@@ -72,6 +72,21 @@ export const siteConfig = {
     { category: "Observability", items: ["OpenTelemetry", "Grafana", "Prometheus"] },
   ],
 
+  /**
+   * 태그 → URL 슬러그.
+   *
+   * 한글처럼 ASCII 가 아닌 태그는 URL 에서 percent-encoding 되는데, 프리렌더
+   * 경로와 워커의 조회 키 인코딩이 어긋나 404 가 난다. 그래서 비-ASCII 태그는
+   * 여기에 ASCII 슬러그를 반드시 등록해야 하고, 누락되면 빌드가 실패한다.
+   * ASCII 태그(Next.js, Cloudflare 등)는 등록하지 않아도 자동 처리된다.
+   */
+  tagSlugs: {
+    "백엔드": "backend",
+    "분산 시스템": "distributed-systems",
+    "장애 대응": "incident-response",
+    "블로그": "blog",
+  } as Record<string, string>,
+
   /** 홈에 노출할 최근 글 개수 */
   recentPostCount: 5,
 } as const;

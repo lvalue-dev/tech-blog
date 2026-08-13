@@ -3,7 +3,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { PostCard } from "./post-card";
-import { loadPagefind, type PagefindResult } from "@/lib/pagefind";
+import { loadPagefind, normalizePagefindUrl, type PagefindResult } from "@/lib/pagefind";
 import type { PostMeta } from "@/lib/content-types";
 
 interface Props {
@@ -172,8 +172,11 @@ function SearchResults({ state }: { state: SearchState }) {
             className="border-b border-[var(--border)] py-5 last:border-0"
           >
             <h2 className="font-semibold tracking-tight">
-              <Link href={result.url} className="hover:text-[var(--accent)]">
-                {result.meta.title ?? result.url}
+              <Link
+                href={normalizePagefindUrl(result.url)}
+                className="hover:text-[var(--accent)]"
+              >
+                {result.meta.title ?? normalizePagefindUrl(result.url)}
               </Link>
             </h2>
             {/* excerpt 는 Pagefind 가 만든 HTML(<mark> 강조 포함)이다. 인덱스는

@@ -1,0 +1,17 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "tech-blog",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-08-01",
+  // nodejs_compat: Next 런타임 일부가 node: 내장 모듈을 참조한다.
+  // global_fetch_strictly_public: 워커가 자기 자신을 호출할 때 공개 URL 규칙을 따르게 한다.
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "observability": {
+    // 무료 티어에 포함되는 워커 로그. 끄면 배포 후 디버깅이 어려워진다.
+    "enabled": true
+  }
+}

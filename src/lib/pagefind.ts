@@ -23,6 +23,16 @@ interface PagefindApi {
   ): Promise<{ results: { id: string; data(): Promise<PagefindResult> }[] } | null>;
 }
 
+/**
+ * Pagefind 는 빌드 산출 HTML 의 파일 경로를 그대로 URL 로 기록한다
+ * (`.next/server/app/posts/foo.html` → `/posts/foo.html`).
+ * 라우트 주소로 되돌린다.
+ */
+export function normalizePagefindUrl(url: string): string {
+  const path = url.replace(/\.html$/, "").replace(/\/index$/, "");
+  return path === "" ? "/" : path;
+}
+
 let loader: Promise<PagefindApi | null> | undefined;
 
 export function loadPagefind(): Promise<PagefindApi | null> {

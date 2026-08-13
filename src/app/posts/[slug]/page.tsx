@@ -71,8 +71,15 @@ export default async function PostPage({ params }: Params) {
       />
 
       {/* data-pagefind-body: 이 영역만 검색 인덱스에 포함된다(헤더·푸터 제외) */}
-      <article data-pagefind-body>
-        <header className="border-b border-[var(--border)] pb-6">
+      {/*
+        넓은 화면에서는 목차를 본문 오른쪽 여백에 sticky 로 띄운다.
+        본문 컬럼은 max-w-3xl 을 유지해 한 줄 길이가 읽기 좋은 범위를 넘지 않게 한다.
+      */}
+      <article
+        data-pagefind-body
+        className="lg:grid lg:grid-cols-[minmax(0,48rem)_13rem] lg:gap-12"
+      >
+        <header className="border-b border-[var(--border)] pb-6 lg:col-start-1">
           <h1 className="text-2xl font-bold leading-tight tracking-tight sm:text-4xl">
             {post.title}
           </h1>
@@ -98,23 +105,24 @@ export default async function PostPage({ params }: Params) {
           )}
         </header>
 
-        {/* 넓은 화면에서는 목차를 왼쪽 여백에 띄운다 */}
-        <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_13rem] lg:gap-10">
-          <div className="order-1 min-w-0 lg:col-start-1">
-            <div className="prose mt-8">
-              <Mdx source={post.content} />
-            </div>
-          </div>
-          <aside
-            className="order-first mt-8 lg:col-start-2 lg:row-start-1"
-            data-pagefind-ignore
-          >
-            <TableOfContents entries={toc} />
-          </aside>
+        {/* 모바일에서는 목차가 본문 위, lg 이상에서는 오른쪽 컬럼으로 간다 */}
+        <aside
+          className="mt-8 min-w-0 lg:col-start-2 lg:row-start-1 lg:row-end-3"
+          data-pagefind-ignore
+        >
+          <TableOfContents entries={toc} />
+        </aside>
+
+        <div className="prose mt-8 min-w-0 lg:col-start-1">
+          <Mdx source={post.content} />
         </div>
       </article>
 
-      <section aria-labelledby="comments-heading" className="mt-16" data-pagefind-ignore>
+      <section
+        aria-labelledby="comments-heading"
+        className="mt-16 max-w-3xl"
+        data-pagefind-ignore
+      >
         <h2
           id="comments-heading"
           className="mb-6 border-t border-[var(--border)] pt-8 text-lg font-semibold tracking-tight"
