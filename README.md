@@ -1,36 +1,78 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# tech-blog
 
-## Getting Started
+마크다운으로 글을 관리하는 개인 기술 블로그 겸 소개 사이트. 운영비 0원으로 굴러갑니다.
 
-First, run the development server:
+## 구성
+
+| 영역 | 선택 | 이유 |
+| --- | --- | --- |
+| 프레임워크 | Next.js 16 (App Router) + TypeScript | 모든 페이지를 빌드 타임에 프리렌더 |
+| 스타일 | Tailwind CSS 4 | `@theme` 기반 토큰, 별도 설정 파일 없음 |
+| 콘텐츠 | `content/posts/*.mdx` + 프론트매터 | DB 없이 git 이 버전 관리·리뷰·롤백을 대신함 |
+| MDX | `next-mdx-remote/rsc` | 콘텐츠가 라우팅 트리 밖에 있고 프론트매터 기반 목록·태그·RSS 가 필요 |
+| 코드 하이라이팅 | `rehype-pretty-code` + `shiki` | 빌드 타임 처리라 런타임 JS 0 |
+| 검색 | Pagefind | 빌드 산출 HTML 로 정적 인덱스 생성, 서버 불필요 |
+| 댓글 | giscus | GitHub Discussions 를 저장소로 사용, DB 불필요 |
+| 배포 | Cloudflare Workers + `@opennextjs/cloudflare` | 무료 티어, 정적 자산 요청은 무과금 |
+
+의존성은 위 표에 있는 것과 `gray-matter`(프론트매터 파싱), `remark-gfm`(표·체크리스트),
+`rehype-slug`(헤딩 id), `github-slugger`(TOC 앵커를 본문 id 와 정확히 일치시키기 위해
+rehype-slug 과 동일한 알고리즘 사용)가 전부입니다.
+
+다크모드는 `next-themes` 대신 인라인 스크립트로, OG 이미지는 Next 내장 `ImageResponse`
+로 처리해 의존성을 늘리지 않았습니다.
+
+## 기능
+
+- 시스템 설정 연동 다크모드 + 3단 토글(시스템/라이트/다크), FOUC 없음
+- 모바일 우선 반응형, 시맨틱 마크업, 키보드 접근성(스킵 링크·포커스 링·aria)
+- 페이지별 SEO 메타데이터와 JSON-LD(WebSite / Person / BlogPosting / BreadcrumbList)
+- 글마다 OG 이미지 빌드 타임 자동 생성(한글 렌더링 포함)
+- 목차(현재 위치 강조), 코드 블록 복사 버튼과 언어 라벨
+- RSS · sitemap.xml · robots.txt 자동 생성
+- 태그 필터(다중 선택 AND)와 본문 전체 검색
+
+## 시작하기
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run dev        # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+배포 전에 `site.config.ts` 의 `// TODO` 항목(이름·경력·GitHub·giscus·도메인)을
+채우세요. 개인 정보와 배포 설정은 전부 이 파일 한 곳에 모여 있습니다.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## 스크립트
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| 명령 | 하는 일 |
+| --- | --- |
+| `npm run dev` | Next 개발 서버 (검색 인덱스 없음) |
+| `npm run build` | Next 빌드만 |
+| `npm run build:cf` | Next 빌드 + Workers 번들 + Pagefind 인덱싱 |
+| `npm run preview` | 위 빌드 후 workerd 로 실제 배포본을 로컬 실행 |
+| `npm run deploy` | 빌드 후 Cloudflare 에 배포 |
 
-## Learn More
+검색과 태그 페이지는 `npm run dev` 와 실제 배포의 동작이 다릅니다. 배포 전에는
+`npm run preview` 로 확인하세요.
 
-To learn more about Next.js, take a look at the following resources:
+## 글 쓰기
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+`content/posts/` 에 `.mdx` 파일을 추가합니다. 파일명이 URL 슬러그가 됩니다.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```mdx
+---
+title: "글 제목"
+date: "2026-08-13"
+description: "목록·검색 결과·OG 태그에 함께 쓰이는 한 줄 요약"
+tags: ["Next.js", "백엔드"]
+draft: false
+---
+```
 
-## Deploy on Vercel
+`draft: true` 인 글은 개발 서버에서만 보입니다. 한글 태그는 `site.config.ts` 의
+`tagSlugs` 에 ASCII 슬러그를 등록해야 하며, 누락 시 빌드가 실패합니다.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## 배포
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) 에 계정 생성부터 커스텀 도메인까지 정리해
+두었습니다.

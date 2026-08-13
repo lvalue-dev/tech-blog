@@ -12,7 +12,26 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // 빌드 산출물. 넣지 않으면 번들된 벤더 코드까지 린트해 경고가 수만 건 나온다.
+    ".open-next/**",
+    ".wrangler/**",
+    "public/pagefind/**",
+    "cloudflare-env.d.ts",
   ]),
+  {
+    rules: {
+      // 구조 분해로 필드를 의도적으로 떨어뜨릴 때 쓰는 _ 접두 변수를 허용한다.
+      "@typescript-eslint/no-unused-vars": [
+        "error",
+        {
+          argsIgnorePattern: "^_",
+          varsIgnorePattern: "^_",
+          destructuredArrayIgnorePattern: "^_",
+          ignoreRestSiblings: true,
+        },
+      ],
+    },
+  },
 ]);
 
 export default eslintConfig;

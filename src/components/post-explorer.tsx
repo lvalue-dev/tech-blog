@@ -11,16 +11,17 @@ interface Props {
   tags: { tag: string; count: number }[];
 }
 
-type SearchState =
-  | { kind: "idle" }
+/** 어떤 검색어에 대한 결과인지 함께 들고 있어야 "검색 중" 을 파생시킬 수 있다. */
+type SearchOutcome =
   | { kind: "unavailable" }
-  | { kind: "searching" }
   | { kind: "done"; results: PagefindResult[] };
+
+type SearchState = (SearchOutcome & { term: string }) | null;
 
 export function PostExplorer({ posts, tags }: Props) {
   const [query, setQuery] = useState("");
   const [activeTags, setActiveTags] = useState<string[]>([]);
-  const [search, setSearch] = useState<SearchState>({ kind: "idle" });
+  const [search, setSearch] = useState<SearchState>(null);
   const searchId = useId();
   // 늦게 도착한 응답이 최신 결과를 덮어쓰지 않도록 요청 순번을 센다.
   const requestSeq = useRef(0);
@@ -35,20 +36,18 @@ export function PostExplorer({ posts, tags }: Props) {
 
   useEffect(() => {
     const term = query.trim();
-    if (term === "") {
-      setSearch({ kind: "idle" });
-      return;
-    }
+    if (term === "") return;
 
     const seq = ++requestSeq.current;
-    setSearch({ kind: "searching" });
 
+    // setState 는 전부 비동기 콜백 안에서만 일어난다. effect 본문에서 동기로
+    // 호출하면 렌더가 연쇄로 도는 대신, "검색 중" 은 아래에서 파생시킨다.
     void (async () => {
       const pagefind = await loadPagefind();
       if (seq !== requestSeq.current) return;
 
       if (!pagefind) {
-        setSearch({ kind: "unavailable" });
+        setSearch({ kind: "unavailable", term });
         return;
       }
 
@@ -58,7 +57,7 @@ export function PostExplorer({ posts, tags }: Props) {
 
       const results = await Promise.all(response.results.slice(0, 20).map((r) => r.data()));
       if (seq !== requestSeq.current) return;
-      setSearch({ kind: "done", results });
+      setSearch({ kind: "done", results, term });
     })();
   }, [query]);
 
@@ -67,7 +66,10 @@ export function PostExplorer({ posts, tags }: Props) {
       prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag],
     );
 
-  const searching = query.trim() !== "";
+  const term = query.trim();
+  const searching = term !== "";
+  // 아직 이 검색어의 결과가 도착하지 않았으면 로딩 상태다.
+  const outcome = search?.term === term ? search : null;
 
   return (
     <>
@@ -118,7 +120,7 @@ export function PostExplorer({ posts, tags }: Props) {
 
       <div className="mt-4" aria-live="polite">
         {searching ? (
-          <SearchResults state={search} />
+          <SearchResults outcome={outcome} />
         ) : (
           <>
             <p className="border-b border-[var(--border)] pb-3 text-sm text-[var(--fg-muted)]">
@@ -141,12 +143,12 @@ export function PostExplorer({ posts, tags }: Props) {
   );
 }
 
-function SearchResults({ state }: { state: SearchState }) {
-  if (state.kind === "searching" || state.kind === "idle") {
+function SearchResults({ outcome }: { outcome: SearchState }) {
+  if (outcome === null) {
     return <p className="py-10 text-sm text-[var(--fg-muted)]">검색 중…</p>;
   }
 
-  if (state.kind === "unavailable") {
+  if (outcome.kind === "unavailable") {
     return (
       <p className="py-10 text-sm text-[var(--fg-muted)]">
         검색 인덱스는 프로덕션 빌드에서 생성됩니다. 로컬에서 확인하려면{" "}
@@ -156,17 +158,17 @@ function SearchResults({ state }: { state: SearchState }) {
     );
   }
 
-  if (state.results.length === 0) {
+  if (outcome.results.length === 0) {
     return <p className="py-10 text-sm text-[var(--fg-muted)]">검색 결과가 없습니다.</p>;
   }
 
   return (
     <>
       <p className="border-b border-[var(--border)] pb-3 text-sm text-[var(--fg-muted)]">
-        검색 결과 {state.results.length}건
+        검색 결과 {outcome.results.length}건
       </p>
       <ul>
-        {state.results.map((result) => (
+        {outcome.results.map((result) => (
           <li
             key={result.id}
             className="border-b border-[var(--border)] py-5 last:border-0"

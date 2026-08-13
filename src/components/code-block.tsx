@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState, type ComponentPropsWithoutRef } from "react";
+import { useRef, useState, type ComponentPropsWithoutRef } from "react";
 
 type PreProps = ComponentPropsWithoutRef<"pre"> & {
   /** rehype-pretty-code 가 <pre> 에 심어주는 언어 식별자 */
@@ -40,7 +40,8 @@ export function CodeBlock({ children, ...props }: PreProps) {
   const language = props["data-language"];
   const label = language ? (LANGUAGE_LABEL[language] ?? language.toUpperCase()) : null;
 
-  const copy = useCallback(async () => {
+  // React Compiler 가 메모이제이션을 대신 하므로 useCallback 을 두지 않는다.
+  const copy = async () => {
     const text = preRef.current?.textContent;
     if (!text) return;
     try {
@@ -53,7 +54,7 @@ export function CodeBlock({ children, ...props }: PreProps) {
       setFailed(true);
       window.setTimeout(() => setFailed(false), 2000);
     }
-  }, []);
+  };
 
   return (
     <div className="group relative">
