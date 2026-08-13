@@ -40,10 +40,9 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# Cloudflare / OpenNext
-.open-next/
+# Cloudflare
 .wrangler/
 .dev.vars
 
-# Pagefind 인덱스는 빌드 산출물
-/public/pagefind/
+# 정적 익스포트 산출물 (Pagefind 인덱스도 이 안에 생성된다)
+/out/

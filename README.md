@@ -13,7 +13,7 @@
 | 코드 하이라이팅 | `rehype-pretty-code` + `shiki` | 빌드 타임 처리라 런타임 JS 0 |
 | 검색 | Pagefind | 빌드 산출 HTML 로 정적 인덱스 생성, 서버 불필요 |
 | 댓글 | giscus | GitHub Discussions 를 저장소로 사용, DB 불필요 |
-| 배포 | Cloudflare Workers + `@opennextjs/cloudflare` | 무료 티어, 정적 자산 요청은 무과금 |
+| 배포 | Cloudflare 정적 자산 (`output: "export"`) | 워커 스크립트가 없어 크기 제한·서버 비용이 모두 없음 |
 
 의존성은 위 표에 있는 것과 `gray-matter`(프론트매터 파싱), `remark-gfm`(표·체크리스트),
 `rehype-slug`(헤딩 id), `github-slugger`(TOC 앵커를 본문 id 와 정확히 일치시키기 위해
@@ -48,8 +48,8 @@ npm run dev        # http://localhost:3000
 | --- | --- |
 | `npm run dev` | Next 개발 서버 (검색 인덱스 없음) |
 | `npm run build` | Next 빌드만 |
-| `npm run build:cf` | Next 빌드 + Workers 번들 + Pagefind 인덱싱 |
-| `npm run preview` | 위 빌드 후 workerd 로 실제 배포본을 로컬 실행 |
+| `npm run build:cf` | Next 빌드 + Pagefind 인덱싱 (`out/` 생성) |
+| `npm run preview` | 위 빌드 후 Cloudflare 와 동일한 규칙으로 로컬 서빙 |
 | `npm run deploy` | 빌드 후 Cloudflare 에 배포 |
 
 검색과 태그 페이지는 `npm run dev` 와 실제 배포의 동작이 다릅니다. 배포 전에는

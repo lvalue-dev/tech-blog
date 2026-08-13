@@ -4,6 +4,9 @@ import { getAllPosts, getAllTags, tagToSlug } from "@/lib/posts";
 
 const abs = (path: string) => new URL(path, siteConfig.url).toString();
 
+/** 정적 익스포트에서는 메타데이터 라우트도 정적임을 명시해야 한다. */
+export const dynamic = "force-static";
+
 export default function sitemap(): MetadataRoute.Sitemap {
   const posts = getAllPosts();
   const latest = posts[0]?.date;

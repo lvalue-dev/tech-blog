@@ -1,0 +1,7 @@
+# Next 의 메타데이터 이미지 라우트는 확장자 없는 파일로 떨어져서 Content-Type 이
+# 비어 있다. 소셜 미리보기가 뜨려면 image/png 를 명시해야 한다.
+/opengraph-image
+  Content-Type: image/png
+
+/posts/*/opengraph-image
+  Content-Type: image/png

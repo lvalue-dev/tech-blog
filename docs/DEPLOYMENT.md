@@ -4,24 +4,32 @@
 
 ---
 
-## 0. 먼저 알아둘 것: Pages 가 아니라 Workers 입니다
+## 0. 먼저 알아둘 것: 정적 익스포트로 배포합니다
 
-요청하신 스택은 "Cloudflare Pages + `@opennextjs/cloudflare`" 였지만, **이 조합은
-실제로는 Pages 가 아니라 Workers 로 배포됩니다.**
+처음에는 요청하신 대로 `@opennextjs/cloudflare` 어댑터로 구성했지만, **무료 플랜에서는
+배포가 불가능해서 방식을 바꿨습니다.**
 
-| | Workers + `@opennextjs/cloudflare` | Pages + `@cloudflare/next-on-pages` |
+어댑터는 Next 서버 런타임과 `@vercel/og` 의 wasm 을 통째로 워커 번들에 넣습니다.
+실측 결과 워커 스크립트가 18 MB 가 되어 **무료 플랜의 3 MiB 제한**에 걸렸습니다
+(10 MiB 로 올리려면 유료 플랜). 그런데 이 사이트는 SSR·ISR 이 하나도 없고 모든
+라우트가 빌드 타임에 만들어집니다. **쓰지도 않는 서버 때문에 돈을 낼 이유가 없습니다.**
+
+그래서 `output: "export"` 로 정적 파일만 만들고, 워커 스크립트 없이 정적 자산만
+업로드합니다.
+
+| | 정적 익스포트 (현재) | OpenNext 어댑터 |
 | --- | --- | --- |
-| 상태 | 현재 Cloudflare 권장 경로 | 유지보수 모드 (신규 프로젝트 비권장) |
-| 이 레포 | **이 방식으로 구성됨** | 미구성 |
-| 비용 | 무료 티어 | 무료 티어 |
+| 워커 스크립트 | 없음 | 18 MB (3 MiB 제한 초과) |
+| 무료 플랜 배포 | 가능 | **불가능** |
+| 정적 자산 요청 | 무과금·무제한 | 동일 |
+| 기능 차이 | 없음 (전부 정적이라) | — |
 
-둘 다 무료 티어라 **비용 0원 조건은 동일하게 충족**됩니다. 이 문서는 Workers 기준으로
-쓰였고, 굳이 Pages 를 써야 한다면 마지막 부록을 보세요.
+기능은 하나도 줄지 않았습니다. 글 목록·검색·태그·RSS·OG 이미지·댓글 전부 그대로
+동작하는 것을 로컬에서 확인했습니다.
 
-무료 티어 한도(2026-08 기준): 요청 100,000건/일, Static Assets 요청은 **무제한·무과금**.
-이 사이트는 모든 페이지가 정적 자산이라 사실상 트래픽 걱정이 없습니다.
-
----
+> 참고: `wrangler.jsonc` 에 `main`(워커 스크립트) 항목이 없습니다. 의도된 구성입니다.
+> Cloudflare 는 이런 프로젝트를 정적 자산 전용 Worker 로 취급하며, 스크립트 크기
+> 제한이 적용되지 않습니다.
 
 ## 1. 사전 준비
 
@@ -95,10 +103,9 @@ npm run deploy
 
 `npm run deploy` 가 하는 일:
 
-1. `next build` — MDX 를 HTML 로, OG 이미지·RSS·사이트맵 생성
-2. `opennextjs-cloudflare build` — Workers 번들 생성
-3. `pagefind` — 빌드된 HTML 을 훑어 검색 인덱스 생성
-4. `opennextjs-cloudflare deploy` — 프리렌더 캐시 + 정적 자산 업로드 후 배포
+1. `next build` — MDX 를 HTML 로, OG 이미지·RSS·사이트맵 생성 (`out/` 에 출력)
+2. `pagefind` — `out/` 의 HTML 을 훑어 검색 인덱스를 `out/pagefind` 에 생성
+3. `wrangler deploy` — `out/` 을 정적 자산으로 업로드
 
 끝나면 `https://tech-blog.<your-subdomain>.workers.dev` 주소가 출력됩니다.
 이 주소를 `site.config.ts` 의 `url` 에 넣고 다시 `npm run deploy` 하세요.
@@ -114,16 +121,17 @@ npm run deploy
    | --- | --- |
    | Build command | `npm run build:cf` |
    | Deploy command | `npx wrangler deploy` |
-   | Version command *(비워도 됨)* | — |
    | Root directory | `/` |
 
 4. **Save and Deploy**
 
 이후 지정 브랜치에 push 할 때마다 자동으로 빌드·배포됩니다.
 
-> **주의:** Deploy command 는 `wrangler deploy` 를 쓰되, 빌드 단계에서 반드시
-> `npm run build:cf` 가 먼저 돌아야 합니다. 이 스크립트가 Workers 번들과 Pagefind
-> 인덱스를 함께 만듭니다. `next build` 만 돌리면 검색이 동작하지 않습니다.
+> **주의:** 빌드 단계는 반드시 `npm run build:cf` 여야 합니다. `next build` 만 돌리면
+> Pagefind 인덱스가 생성되지 않아 검색이 동작하지 않습니다.
+
+> **Windows 사용자:** 예전 OpenNext 구성에서는 심볼릭 링크 권한 때문에 로컬 빌드가
+> 실패했지만, 정적 익스포트로 바꾼 뒤로는 해당 문제가 없습니다.
 
 ---
 
@@ -180,8 +188,10 @@ tagSlugs: {
 site.config.ts 의 tagSlugs 에 ASCII 슬러그를 추가하세요.
 ```
 
-percent-encoding 된 경로는 프리렌더 경로와 워커의 캐시 조회 키가 어긋나 404 가 나기
-때문에, 배포 후 깨지는 대신 빌드 단계에서 막습니다.
+한글을 URL 에 그대로 쓰면 percent-encoding 되는데, 어댑터 구성에서 이 경로가 404 로
+깨지는 것을 실제로 확인했습니다. 정적 익스포트로 바꾼 지금은 동작할 가능성이 있지만
+검증하지 않았고, ASCII 슬러그 쪽이 주소를 공유하기에도 낫기 때문에 그대로 두었습니다.
+배포 후 깨지는 대신 빌드 단계에서 막습니다.
 
 ### 이미지
 
@@ -198,7 +208,7 @@ percent-encoding 된 경로는 프리렌더 경로와 워커의 캐시 조회 �
 실제 배포 결과를 그대로 보려면 Workers 런타임으로 띄우세요.
 
 ```bash
-npm run preview      # 빌드 + 인덱싱 + workerd 로 로컬 실행
+npm run preview      # 빌드 + 인덱싱 + Cloudflare 와 동일한 규칙으로 로컬 서빙
 ```
 
 배포 전에 이걸로 한 번 확인하는 걸 권장합니다. 특히 **검색과 태그 페이지는
@@ -210,26 +220,24 @@ npm run preview      # 빌드 + 인덱싱 + workerd 로 로컬 실행
 
 | 증상 | 원인과 해결 |
 | --- | --- |
-| 글 목록이 비고 상세 페이지가 404 | `open-next.config.ts` 의 `incrementalCache` 가 빠졌을 때 발생합니다. 워커에는 파일 시스템이 없어 프리렌더 결과를 못 찾으면 런타임에 다시 실행하고, 그러면 글이 0개가 됩니다. |
+| `Worker exceeded the size limit of 3 MiB` | OpenNext 어댑터를 쓸 때 발생합니다. 현재 구성(정적 익스포트)에서는 워커 스크립트가 없어 이 오류가 나지 않습니다. |
+| 소셜 공유 시 미리보기 이미지가 안 뜸 | `public/_headers` 가 빠졌는지 확인하세요. OG 이미지는 확장자 없는 파일로 떨어져서 Content-Type 을 명시해 주지 않으면 빈 값으로 서빙됩니다. |
 | 검색이 "인덱스가 없습니다" | `next build` 만 돌린 경우입니다. `npm run build:cf` 를 쓰세요. |
 | OG 이미지에 글자가 네모(□)로 | `src/assets/fonts/` 의 Pretendard 파일이 누락된 경우입니다. satori 는 woff2 를 지원하지 않아 OTF 를 레포에 포함해 두었습니다. |
 | 소셜 공유 시 이전 주소가 나감 | `site.config.ts` 의 `url` 이 실제 도메인과 다릅니다. |
-| 빌드 로그에 `Failed to copy ...` | `@opennextjs/cloudflare` 의 선택적 peer 인 `rclone.js` 가 없을 때 나옵니다. 모든 페이지가 프리렌더되므로 동작에는 영향이 없습니다(로컬 workerd 실행으로 전 라우트 200 확인). 로그를 없애려면 `npm i -D rclone.js`. |
 
 ---
 
-## 부록: 굳이 Cloudflare Pages 로 배포해야 한다면
+## 부록: Cloudflare Pages 로 올리고 싶다면
 
-`@opennextjs/cloudflare` 는 Pages 를 대상으로 하지 않습니다. Pages 를 써야 한다면 선택지는
-두 가지입니다.
+현재 구성은 `out/` 이라는 평범한 정적 사이트를 만들 뿐이라, Pages 로도 그대로 올라갑니다.
+대시보드에서 **Workers & Pages → Create → Pages → Connect to Git** 을 고르고 아래처럼
+설정하세요.
 
-1. **정적 익스포트 (추천).** 이 사이트는 SSR 이 전혀 없으므로 `next.config.ts` 에
-   `output: "export"` 를 추가하면 `out/` 디렉터리가 그대로 정적 사이트가 됩니다.
-   Pages 에 업로드하면 끝이고 어댑터도 워커도 필요 없습니다.
-   - 빌드: `next build && pagefind --site out --output-path out/pagefind`
-   - Pages 빌드 설정: Build command 위 명령, Build output directory `out`
-2. **`@cloudflare/next-on-pages` 로 교체.** 유지보수 모드라 신규 구성에는 권장하지
-   않습니다.
+| 항목 | 값 |
+| --- | --- |
+| Build command | `npm run build:cf` |
+| Build output directory | `out` |
 
-1번은 이 레포에서 실제로 검증하지 않았으므로, 전환한다면 `npm run preview` 대신
-`npx serve out` 등으로 결과를 한 번 확인하세요.
+`wrangler.jsonc` 는 Pages 에서 쓰이지 않으므로 `_headers` 파일이 그대로 역할을 합니다
+(Pages 도 같은 형식을 지원합니다). Workers 든 Pages 든 무료 티어이고 결과물은 동일합니다.
