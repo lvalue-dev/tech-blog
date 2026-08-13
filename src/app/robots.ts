@@ -6,7 +6,8 @@ export const dynamic = "force-static";
 
 export default function robots(): MetadataRoute.Robots {
   return {
-    rules: [{ userAgent: "*", allow: "/" }],
+    // /admin 은 글 관리 화면이라 색인될 이유가 없다.
+    rules: [{ userAgent: "*", allow: "/", disallow: ["/admin"] }],
     sitemap: new URL("/sitemap.xml", siteConfig.url).toString(),
     host: siteConfig.url,
   };

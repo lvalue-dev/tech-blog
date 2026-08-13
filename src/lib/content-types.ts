@@ -29,23 +29,13 @@ export type PostMeta = Omit<Post, "content">;
 /**
  * 태그 → URL 세그먼트.
  *
- * 비-ASCII 태그는 site.config 의 tagSlugs 에 등록된 ASCII 슬러그를 쓴다.
- * percent-encoding 된 경로는 프리렌더 키와 런타임 조회 키가 어긋나 404 가 나므로
- * 등록되지 않았다면 빌드를 세운다(프로덕션에서 조용히 깨지는 것보다 낫다).
+ * 한글 태그도 그대로 쓸 수 있다(정적 익스포트 + Cloudflare 정적 자산 조합에서
+ * percent-encoded 경로가 정상 동작하는 것을 확인했다). site.config 의 tagSlugs 는
+ * "백엔드" → "backend" 처럼 주소를 더 읽기 좋게 만들고 싶을 때만 쓰는 선택적
+ * 별칭이고, 등록하지 않아도 동작한다.
  */
 export function tagToSlug(tag: string): string {
-  const mapped = siteConfig.tagSlugs[tag];
-  if (mapped) return mapped;
-
-  const slug = tag.toLowerCase().trim().replace(/\s+/g, "-");
-  if (!/^[a-z0-9._~-]+$/.test(slug)) {
-    throw new Error(
-      `[content] 태그 "${tag}" 는 URL 에 쓸 수 없는 문자를 포함합니다. ` +
-        `site.config.ts 의 tagSlugs 에 ASCII 슬러그를 추가하세요. ` +
-        `예: "${tag}": "my-slug"`,
-    );
-  }
-  return slug;
+  return siteConfig.tagSlugs[tag] ?? tag.toLowerCase().trim().replace(/\s+/g, "-");
 }
 
 export function formatDate(date: string, locale = "ko-KR"): string {

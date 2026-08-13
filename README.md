@@ -13,6 +13,7 @@
 | 코드 하이라이팅 | `rehype-pretty-code` + `shiki` | 빌드 타임 처리라 런타임 JS 0 |
 | 검색 | Pagefind | 빌드 산출 HTML 로 정적 인덱스 생성, 서버 불필요 |
 | 댓글 | giscus | GitHub Discussions 를 저장소로 사용, DB 불필요 |
+| 글 관리 | Sveltia CMS (`/admin`) | 브라우저에서 GitHub 에 직접 커밋. 서버·DB·OAuth 중계기 모두 불필요 |
 | 배포 | Cloudflare 정적 자산 (`output: "export"`) | 워커 스크립트가 없어 크기 제한·서버 비용이 모두 없음 |
 
 의존성은 위 표에 있는 것과 `gray-matter`(프론트매터 파싱), `remark-gfm`(표·체크리스트),
@@ -47,6 +48,7 @@ npm run dev        # http://localhost:3000
 | 명령 | 하는 일 |
 | --- | --- |
 | `npm run dev` | Next 개발 서버 (검색 인덱스 없음) |
+| `npm run sync:cms` | CMS 번들을 public/admin 으로 복사 (dev·build 시 자동 실행) |
 | `npm run build` | Next 빌드만 |
 | `npm run build:cf` | Next 빌드 + Pagefind 인덱싱 (`out/` 생성) |
 | `npm run preview` | 위 빌드 후 Cloudflare 와 동일한 규칙으로 로컬 서빙 |
@@ -57,7 +59,9 @@ npm run dev        # http://localhost:3000
 
 ## 글 쓰기
 
-`content/posts/` 에 `.mdx` 파일을 추가합니다. 파일명이 URL 슬러그가 됩니다.
+배포된 사이트의 `/admin` 에서 브라우저로 쓰거나(GitHub 토큰으로 로그인, 이미지
+업로드 지원), `content/posts/` 에 `.mdx` 파일을 직접 추가합니다. 파일명이 URL
+슬러그가 됩니다.
 
 ```mdx
 ---
@@ -69,8 +73,8 @@ draft: false
 ---
 ```
 
-`draft: true` 인 글은 개발 서버에서만 보입니다. 한글 태그는 `site.config.ts` 의
-`tagSlugs` 에 ASCII 슬러그를 등록해야 하며, 누락 시 빌드가 실패합니다.
+`draft: true` 인 글은 개발 서버에서만 보입니다. 한글 태그도 그대로 쓸 수 있고,
+`site.config.ts` 의 `tagSlugs` 는 주소를 영문으로 바꾸고 싶을 때만 쓰는 선택 사항입니다.
 
 ## 배포
 

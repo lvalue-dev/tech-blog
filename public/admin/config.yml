@@ -1,0 +1,95 @@
+# Sveltia CMS 설정
+# 문서: https://sveltiacms.app/en/docs
+#
+# 이 CMS 는 서버가 없다. 브라우저가 GitHub API 로 직접 커밋하고, 커밋이 올라가면
+# Cloudflare 가 다시 빌드해 배포한다. 따라서 별도의 DB·백엔드·유료 서비스가 없다.
+
+backend:
+  name: github
+  repo: lvalue-dev/tech-blog # TODO: 본인 저장소로
+  branch: main # TODO: 실제 배포 브랜치로
+
+  # 개인 액세스 토큰(PAT)으로 로그인한다. OAuth 를 쓰려면 중계용 워커를 따로
+  # 띄워야 하는데, 1인 블로그에서는 인프라만 늘고 얻는 게 적다.
+  # 토큰 발급 방법은 docs/DEPLOYMENT.md 의 "글 관리 화면" 절 참고.
+  auth_methods:
+    - token
+
+  # 커밋 메시지에서 이 글이 CMS 로 작성됐음을 알 수 있게 한다.
+  commit_messages:
+    create: "post: {{slug}} 추가"
+    update: "post: {{slug}} 수정"
+    delete: "post: {{slug}} 삭제"
+    uploadMedia: "assets: {{path}} 추가"
+    deleteMedia: "assets: {{path}} 삭제"
+
+# 이미지 업로드 위치. public/ 아래에 두면 정적 자산으로 그대로 서빙된다.
+media_folder: public/images
+public_folder: /images
+
+collections:
+  - name: posts
+    label: 글
+    label_singular: 글
+    folder: content/posts
+    create: true
+    delete: true
+    # 파일명이 곧 URL 슬러그가 된다. 한글 제목이어도 영문 슬러그를 쓰도록
+    # slug 필드를 따로 두었다(주소를 공유하기 좋게).
+    slug: "{{fields.slug}}"
+    extension: mdx
+    format: frontmatter
+    summary: "{{title}}"
+    sortable_fields:
+      - date
+      - title
+    view_filters:
+      - label: 초안만
+        field: draft
+        pattern: true
+      - label: 발행된 글만
+        field: draft
+        pattern: false
+
+    fields:
+      - name: title
+        label: 제목
+        widget: string
+
+      - name: slug
+        label: URL 슬러그
+        widget: string
+        hint: 주소에 쓰입니다. 영문 소문자와 하이픈을 권장합니다. 예) timeout-budget
+        pattern:
+          - "^[a-z0-9가-힣-]+$"
+          - 소문자, 숫자, 하이픈, 한글만 사용할 수 있습니다
+
+      - name: date
+        label: 발행일
+        widget: datetime
+        format: YYYY-MM-DD
+        date_format: YYYY-MM-DD
+        time_format: false
+        picker_utc: true
+
+      - name: description
+        label: 요약
+        widget: text
+        hint: 글 목록·검색 결과·소셜 공유 카드에 함께 쓰입니다. 두 줄 이내를 권장합니다.
+
+      - name: tags
+        label: 태그
+        widget: list
+        required: false
+        default: []
+        hint: 한글 태그도 그대로 쓸 수 있습니다.
+
+      - name: draft
+        label: 초안
+        widget: boolean
+        default: true
+        hint: 켜두면 배포된 사이트에 나타나지 않습니다. 발행할 때 끄세요.
+
+      - name: body
+        label: 본문
+        widget: markdown

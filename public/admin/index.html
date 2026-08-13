@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- 관리 화면은 검색엔진에 노출될 이유가 없다 -->
+    <meta name="robots" content="noindex, nofollow" />
+    <title>글 관리 — tech-blog</title>
+    <link rel="icon" href="/favicon.ico" />
+    <style>
+      body {
+        margin: 0;
+        font-family: system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+      }
+      /*
+        #boot 은 CMS 가 뜨기 전까지만 보이는 안내다. Sveltia 는 기존 내용을 지우지
+        않고 body 에 자기 컨테이너를 덧붙이므로, 그 컨테이너가 생기면 안내를 숨긴다.
+        (스크립트가 아예 로드되지 않으면 컨테이너가 없어 안내가 계속 보인다.)
+      */
+      body:has(> div:not(#boot)) #boot {
+        display: none;
+      }
+      #boot {
+        padding: 3rem 1.5rem;
+        max-width: 34rem;
+        margin: 0 auto;
+        color: #5b6472;
+        line-height: 1.7;
+      }
+      #boot h1 {
+        color: #16181d;
+        font-size: 1.25rem;
+      }
+      #boot code {
+        background: #f6f7f9;
+        border-radius: 0.25rem;
+        padding: 0.1em 0.35em;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="boot">
+      <h1>글 관리</h1>
+      <p>편집기를 불러오는 중입니다…</p>
+      <p>
+        이 화면이 계속 보인다면 <code>npm run sync:cms</code> 가 실행되지 않아
+        <code>public/admin/sveltia-cms.js</code> 가 없는 상태입니다.
+      </p>
+    </div>
+
+    <script src="/admin/sveltia-cms.js"></script>
+  </body>
+</html>

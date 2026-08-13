@@ -16,6 +16,8 @@ const eslintConfig = defineConfig([
     ".open-next/**",
     ".wrangler/**",
     "public/pagefind/**",
+    // node_modules 에서 복사해 온 CMS 번들. 우리 코드가 아니다.
+    "public/admin/sveltia-cms.js",
     "cloudflare-env.d.ts",
   ]),
   {

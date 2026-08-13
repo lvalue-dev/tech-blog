@@ -33,17 +33,31 @@ function estimateReadingMinutes(content: string): number {
   return Math.max(1, Math.round(minutes));
 }
 
+/**
+ * 날짜 정규화.
+ *
+ * YAML 은 따옴표 없는 2026-08-13 을 Date 객체로 파싱한다. CMS 로 작성한 글은
+ * 따옴표가 없어 Date 로, 손으로 쓴 글은 따옴표가 있어 문자열로 들어온다.
+ * 양쪽 다 받아 YYYY-MM-DD 문자열로 통일한다.
+ */
+function normalizeDate(value: unknown, slug: string): string {
+  if (value instanceof Date && !Number.isNaN(value.getTime())) {
+    return value.toISOString().slice(0, 10);
+  }
+  if (typeof value === "string" && !Number.isNaN(Date.parse(value))) {
+    return value;
+  }
+  throw new Error(
+    `[content] content/posts/${slug}.mdx: "date" 를 읽을 수 없습니다 (받은 값: ${String(value)}). YYYY-MM-DD 형식을 사용하세요.`,
+  );
+}
+
 function parsePost(fileName: string): Post {
   const slug = fileName.replace(/\.mdx$/, "");
   const raw = fs.readFileSync(path.join(POSTS_DIR, fileName), "utf8");
   const { data, content } = matter(raw);
 
-  const date = assertString(data.date, "date", slug);
-  if (Number.isNaN(Date.parse(date))) {
-    throw new Error(
-      `[content] content/posts/${slug}.mdx: "date" 를 파싱할 수 없습니다 (받은 값: ${date}). YYYY-MM-DD 형식을 사용하세요.`,
-    );
-  }
+  const date = normalizeDate(data.date, slug);
 
   return {
     slug,

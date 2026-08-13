@@ -151,6 +151,9 @@ RSS·사이트맵·OG 태그의 절대 URL 기준이라, 바꾸지 않으면 소
 
 ## 6. 글 쓰기
 
+방법은 두 가지입니다. 브라우저에서 쓰는 관리 화면은 **6-1** 을 보세요. 아래는
+편집기로 파일을 직접 다루는 방법입니다.
+
 `content/posts/` 에 `.mdx` 파일을 만들면 끝입니다. 파일명이 그대로 URL 슬러그가 됩니다.
 
 ```mdx
@@ -202,6 +205,79 @@ site.config.ts 의 tagSlugs 에 ASCII 슬러그를 추가하세요.
 
 ---
 
+## 6-1. 글 관리 화면 (/admin)
+
+`content/posts/` 를 손으로 만지지 않고, **배포된 사이트에서 브라우저로** 글을 쓰고
+고치고 지울 수 있습니다. 휴대폰에서도 됩니다.
+
+동작 방식은 이렇습니다. 서버도 DB 도 없습니다.
+
+```
+브라우저(/admin) --GitHub API--> 저장소에 커밋 --자동 빌드--> 배포
+```
+
+### 먼저 확인할 것
+
+**4-B(GitHub 연동 자동 배포)로 설정되어 있어야 합니다.** CMS 는 GitHub 에 커밋만
+하기 때문에, 커밋을 감지해 다시 빌드해 주는 쪽이 없으면 글이 사이트에 반영되지
+않습니다. 로컬에서 `npm run deploy` 로만 배포하고 계신다면, CMS 로 글을 쓴 뒤
+`git pull` 하고 직접 배포해야 합니다.
+
+`public/admin/config.yml` 의 `repo` 와 `branch` 를 실제 값으로 바꿔주세요.
+
+```yaml
+backend:
+  name: github
+  repo: lvalue-dev/tech-blog # 본인 저장소
+  branch: main # 실제 배포 브랜치
+```
+
+### 토큰 발급 (한 번만)
+
+1. GitHub → Settings → Developer settings →
+   **Personal access tokens → Fine-grained tokens** → **Generate new token**
+2. 아래대로 설정합니다.
+
+   | 항목 | 값 |
+   | --- | --- |
+   | Repository access | **Only select repositories** → 이 블로그 저장소만 |
+   | Permissions → Contents | **Read and write** |
+   | Expiration | 원하는 기간 (만료되면 재발급) |
+
+3. 생성된 토큰을 복사합니다. **이 화면을 벗어나면 다시 볼 수 없습니다.**
+4. 배포된 사이트의 `/admin` 에 접속 → **Sign In Using Access Token** → 붙여넣기
+
+토큰은 브라우저에만 저장되고 서버로 가지 않습니다.
+
+> **권한을 저장소 하나로 좁히는 이유:** 토큰이 브라우저 저장소에 남기 때문에,
+> 만에 하나 새어 나가더라도 피해 범위가 이 블로그 저장소로 제한됩니다. 계정 전체
+> 권한을 가진 classic token 은 쓰지 마세요.
+
+### 쓰는 법
+
+- **새 글**: 글 → New 글 → 제목·슬러그·요약·태그·본문 입력 → Publish
+- **수정/삭제**: 목록에서 글을 고른 뒤 편집하거나 Delete
+- **이미지**: 본문 편집기에 드래그앤드롭하면 `public/images/` 에 올라가고 마크다운이
+  삽입됩니다
+- **초안**: `초안` 스위치를 켜두면 커밋은 되지만 사이트에는 나타나지 않습니다.
+  발행할 때 끄세요.
+
+한글 태그를 그대로 써도 됩니다. `site.config.ts` 의 `tagSlugs` 는 주소를 영문으로
+예쁘게 만들고 싶을 때만 쓰는 선택 사항입니다.
+
+Publish 를 누르면 GitHub 에 커밋이 올라가고, Cloudflare 빌드가 끝나면
+(보통 1~2분) 사이트에 반영됩니다.
+
+### 로컬에서 쓰기
+
+`/admin` 첫 화면의 **Work with Local Repository** 를 누르면 토큰 없이 로컬 폴더를
+직접 편집할 수 있습니다. `npm run dev` 로 띄운 뒤 <http://localhost:3000/admin/> 에서
+쓰고, 저장하면 `content/posts/` 의 파일이 바뀝니다. 발행은 `git push` 로 합니다.
+(파일 시스템 접근을 지원하는 브라우저 — Chrome, Edge 등 — 에서만 보입니다.)
+
+
+---
+
 ## 7. 로컬에서 배포본 그대로 확인하기
 
 `npm run dev` 는 Next 개발 서버라 검색 인덱스가 없습니다(검색창에 안내 문구가 뜹니다).
@@ -225,6 +301,9 @@ npm run preview      # 빌드 + 인덱싱 + Cloudflare 와 동일한 규칙으�
 | 검색이 "인덱스가 없습니다" | `next build` 만 돌린 경우입니다. `npm run build:cf` 를 쓰세요. |
 | OG 이미지에 글자가 네모(□)로 | `src/assets/fonts/` 의 Pretendard 파일이 누락된 경우입니다. satori 는 woff2 를 지원하지 않아 OTF 를 레포에 포함해 두었습니다. |
 | 소셜 공유 시 이전 주소가 나감 | `site.config.ts` 의 `url` 이 실제 도메인과 다릅니다. |
+| /admin 에 "편집기를 불러오는 중" 만 계속 보임 | `npm run sync:cms` 가 안 돌아 `public/admin/sveltia-cms.js` 가 없습니다. `npm run dev` / `npm run build` 는 자동으로 실행합니다. |
+| CMS 에서 Publish 했는데 사이트에 안 보임 | (1) `초안` 스위치가 켜져 있거나 (2) GitHub 연동 자동 배포(4-B)가 설정되지 않았습니다. |
+| CMS 로그인이 안 됨 | 토큰 만료 또는 권한 부족입니다. Contents 가 **Read and write** 인지, 해당 저장소가 선택되어 있는지 확인하세요. |
 
 ---
 

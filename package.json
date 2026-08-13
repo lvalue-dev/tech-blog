@@ -3,7 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "sync:cms": "node scripts/sync-cms.mjs",
+    "predev": "npm run sync:cms",
     "dev": "next dev",
+    "prebuild": "npm run sync:cms",
     "build": "next build",
     "index": "pagefind --site out --output-path out/pagefind",
     "build:cf": "next build && npm run index",
@@ -24,6 +27,7 @@
     "shiki": "^4.4.3"
   },
   "devDependencies": {
+    "@sveltia/cms": "^0.189.0",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",

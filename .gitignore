@@ -46,3 +46,6 @@ next-env.d.ts
 
 # 정적 익스포트 산출물 (Pagefind 인덱스도 이 안에 생성된다)
 /out/
+
+# Sveltia CMS 번들은 node_modules 에서 복사되는 산출물
+/public/admin/sveltia-cms.js
