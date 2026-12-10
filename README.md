@@ -76,6 +76,14 @@ draft: false
 `draft: true` 인 글은 개발 서버에서만 보입니다. 한글 태그도 그대로 쓸 수 있고,
 `site.config.ts` 의 `tagSlugs` 는 주소를 영문으로 바꾸고 싶을 때만 쓰는 선택 사항입니다.
 
+본문 이미지는 `public/images/posts/<슬러그>/` 에 두고, 마크다운 이미지 문법의 주소
+끝에 실제 크기를 `#가로x세로` 로 붙입니다. 레이아웃 시프트 없이 자리를 잡아 두기
+위한 값이라 생략하면 16:9 로 예약됩니다.
+
+```mdx
+![적용 전 네트워크 탭](/images/posts/my-post/before.png#940x287)
+```
+
 ## 배포
 
 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) 에 계정 생성부터 커스텀 도메인까지 정리해
