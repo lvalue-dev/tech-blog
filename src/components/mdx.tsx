@@ -27,16 +27,30 @@ function Anchor({ href = "", ...props }: ComponentPropsWithoutRef<"a">) {
  * 본문 이미지.
  * Cloudflare 무료 티어에는 이미지 리사이징이 없으므로 next.config 에서
  * unoptimized 로 두고, next/image 는 지연 로딩과 레이아웃 시프트 방지 용도로 쓴다.
- * 따라서 MDX 에서 width/height 를 반드시 지정해야 한다.
+ * 따라서 실제 크기를 알아야 한다. 마크다운 이미지 문법은 width/height 를 넘길 수
+ * 없으므로 src 끝에 `#가로x세로` 를 붙여 표기한다.
+ *
+ *   ![설명](/images/posts/foo/bar.png#940x287)
+ *
+ * 표기가 없으면 16:9 (1600x900) 로 예약한다.
  */
 function MdxImage({ src, alt, width, height, ...props }: ImageProps) {
   if (!src) return null;
+
+  let dims = { width: Number(width) || 1600, height: Number(height) || 900 };
+  let cleanSrc = String(src);
+  const match = /#(\d+)x(\d+)$/.exec(cleanSrc);
+  if (!width && !height && match) {
+    dims = { width: Number(match[1]), height: Number(match[2]) };
+    cleanSrc = cleanSrc.replace(match[0], "");
+  }
+
   return (
     <Image
-      src={src}
+      src={cleanSrc}
       alt={alt ?? ""}
-      width={Number(width) || 1600}
-      height={Number(height) || 900}
+      width={dims.width}
+      height={dims.height}
       sizes="(max-width: 768px) 100vw, 768px"
       className="h-auto w-full"
       {...props}

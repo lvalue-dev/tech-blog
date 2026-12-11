@@ -1,0 +1,194 @@
+---
+title: "이미지 렌더링 최적화 (with Azure Blob Storage)"
+date: "2025-02-19"
+description: "한 화면에 로고가 수십 개씩 붙는 서비스에서 API 서버가 이미지까지 내려주던 구조를 Azure Blob Storage로 옮겼습니다. Spring Scheduler 배치로 리사이징·업로드·DB 갱신을 자동화하고, 로고 한 장을 91.2KB·321ms에서 13.4KB·33ms로 줄인 기록입니다."
+tags: ["Spring Boot", "Azure", "성능 최적화", "배치"]
+draft: false
+---
+
+## 배경
+
+서비스 특성상 한 페이지에 이미지를 다수 렌더링하는 화면이 자주 있었다. 경기 일정이나 팀 목록처럼 로고가 행마다 붙는 화면이 대표적이었다.
+
+이미지 캐싱으로 두 번째 방문부터의 렌더링은 개선했지만, 초기 렌더링은 여전히 느렸다. 원인은 이미지 자체를 API 서버가 직접 응답하고 있었기 때문이다. 원본 로고를 그대로 내려주니 한 장에 91.2KB인 것도 있었고, 화면 하나에서 그 요청이 수십 개씩 발생했다.
+
+그래서 이미지를 위한 저장소를 따로 두고, 애플리케이션 서버는 이미지 바이트를 만지지 않는 구조로 바꾸기로 했다.
+
+## Azure Blob Storage를 고른 이유
+
+무료 계정 한도 안에서 쓸 수 있으면서 정적 파일에 맞는 서비스가 필요했다. Azure Blob Storage를 고른 이유는 세 가지였다.
+
+- **CDN 연계**: Azure CDN과 붙이면 지역과 무관하게 같은 파일을 가까운 엣지에서 받는다.
+- **비용**: 이미지 요청이 애플리케이션 서버를 거치지 않으니 서버 부담과 트래픽이 함께 줄어든다.
+- **정적 파일 특화**: 버전 관리나 트랜잭션이 필요 없는 파일을 두기에 맞는 저장소다.
+
+스토리지와 컨테이너를 만든 뒤, 기존에 API가 내려주던 이미지들을 이곳으로 옮기고 DB에는 옮겨진 주소만 남기는 작업을 진행했다. 이 글은 그중 **업로드·리사이징·DB 갱신을 배치로 자동화한 부분**을 다룬다.
+
+## 저장 구조
+
+화면에서는 같은 로고를 목록용(35×35)과 상세용(100×100) 두 크기로 쓴다. 크기마다 파일을 따로 만들어 두고, DB에는 크기 경로를 뺀 기본 주소만 저장했다. 컬럼 하나로 두 크기를 모두 표현하기 위해서다.
+
+```text
+저장 위치: https://{storage}/{container}/team-logos/100x100/{file}.webp
+DB 저장값: https://{storage}/{container}/team-logos/{file}.webp
+프론트 요청: {DB 저장값} 에 /100x100/ 을 끼워서 사용
+```
+
+이렇게 두면 크기가 하나 늘어나도 DB 스키마와 기존 데이터를 건드리지 않고 경로만 추가하면 된다.
+
+## 업로드 구현
+
+Blob 업로드는 컨테이너 클라이언트를 얻어 파일을 올리고, Content-Type을 지정하는 정도로 끝난다.
+
+```java
+@Service
+public class AzureBlobServiceImpl implements AzureBlobService {
+
+    @Value("${azure.storage.connection-string}")
+    private String connectionString;
+
+    @Value("${azure.storage.container-name}")
+    private String containerName;
+
+    private BlobContainerClient getContainerClient() {
+        BlobServiceClient blobServiceClient = new BlobServiceClientBuilder()
+            .connectionString(connectionString)
+            .buildClient();
+        return blobServiceClient.getBlobContainerClient(containerName);
+    }
+
+    @Override
+    public String uploadBlob(String directoryPath, String fileName, InputStream inputStream, long fileSize,
+        String contentType) {
+        try {
+            BlobContainerClient containerClient = getContainerClient();
+            BlobClient blobClient = containerClient.getBlobClient(directoryPath + fileName);
+
+            // 같은 경로에 다시 올릴 때 덮어쓴다(배치를 다시 돌려도 결과가 같도록)
+            blobClient.upload(inputStream, fileSize, true);
+
+            BlobHttpHeaders headers = new BlobHttpHeaders().setContentType(contentType);
+            blobClient.setHttpHeaders(headers);
+
+            return blobClient.getBlobUrl();
+        } catch (Exception e) {
+            throw new RuntimeException("Failed to upload blob: " + e.getMessage(), e);
+        }
+    }
+}
+```
+
+커넥션 문자열과 컨테이너 이름은 코드에 두지 않았다. GitHub Actions가 저장소 시크릿을 `application.properties`에 주입하고, 스프링이 그 값을 읽는 구조다.
+
+```yaml
+      - name: Add application.properties with secrets
+        run: |
+          echo "azure.storage.connection-string=${{ secrets.AZURE_STORAGE_CONNECTION_STRING }}" >> src/main/resources/application.properties
+          echo "azure.storage.container-name=${{ secrets.AZURE_STORAGE_CONTAINER_NAME }}" >> src/main/resources/application.properties
+```
+
+## 배치로 옮기기
+
+옮길 대상이 리그·팀·선수·국가 로고로 많았다. 기존 API 주소에서 Azure Storage 주소로 바꿔야 하는 데이터가 한 번에 처리하기에 부담스러운 양이었고, 중간에 실패하면 처음부터 다시 해야 한다. 그래서 스케줄러가 일정 간격으로 페이지 단위로 나눠 처리하도록 만들었다.
+
+```java
+@Component
+public class ImageBatchScheduler {
+
+    @Autowired
+    private ImageService imageService;
+
+    private int leaguePage = 0;
+    private int teamPage = 0;
+
+    private static final int BATCH_INTERVAL = 600000; // 10분 간격 실행
+    private static final int INITIAL_DELAY = 30000;   // 30초 후 첫 실행
+
+    @Scheduled(fixedRate = BATCH_INTERVAL, initialDelay = INITIAL_DELAY)
+    public void processLeagueBatch() {
+        imageService.processBatchForLeague(leaguePage++);
+    }
+
+    @Scheduled(fixedRate = BATCH_INTERVAL, initialDelay = INITIAL_DELAY + 10000)
+    public void processTeamBatch() {
+        imageService.processBatchForTeam(teamPage++);
+    }
+}
+```
+
+두 작업은 시작 시각을 10초 어긋나게 두어 같은 순간에 겹치지 않게 했다. 페이지 번호를 계속 넘기며 처리하기 때문에, 대상이 소진된 뒤에는 빈 페이지를 조회할 뿐 아무 일도 하지 않는다.
+
+### 리사이징과 업로드를 한 번에
+
+원본을 한 번만 내려받아 메모리에 두고, 필요한 크기마다 리사이징해 업로드한다. 크기마다 원본을 다시 받으면 같은 파일을 두 번 내려받게 되기 때문이다. SVG는 리사이징해도 얻을 것이 없어 원본 그대로 올린다.
+
+```java
+private String processAndUploadMultipleSizes(String directory, String imageUrl, List<int[]> sizes, String contentType) throws Exception {
+    byte[] originalImageBytes = downloadImageFromUrl(imageUrl).readAllBytes();
+    String baseFileName = extractFileNameFromUrl(imageUrl) + ".webp";
+
+    String baseBlobUrl = null;
+    for (int[] size : sizes) {
+        InputStream imageStream = new ByteArrayInputStream(originalImageBytes);
+        InputStream resizedImage = contentType.equals("image/svg+xml") ? imageStream :
+            ImageOptimizationUtil.resizeImage(imageStream, size[0], size[1]);
+
+        String blobUrl = azureBlobService.uploadBlob(
+            String.format("%s/%dx%d/", directory, size[0], size[1]),
+            baseFileName, resizedImage, resizedImage.available(), "image/webp"
+        );
+
+        if (baseBlobUrl == null) baseBlobUrl = blobUrl.replace("/" + size[0] + "x" + size[1], "");
+    }
+    return baseBlobUrl;
+}
+```
+
+저장 포맷은 WebP로 통일했다. 코드에서도 확장자를 `.webp`로 고정하고 Content-Type을 `image/webp`로 지정한다. 로고처럼 단색이 많은 이미지에서 PNG보다 용량이 크게 줄어드는 것을 적용 전후 비교에서 확인했다.
+
+### DB 갱신
+
+업로드가 끝나면 기존 주소를 새 주소로 바꿔 저장한다. 이미 옮긴 대상은 원본 도메인을 보고 걸러내므로 배치를 다시 돌려도 중복 작업이 생기지 않는다.
+
+```java
+@Transactional
+public void processBatchForLeague(int page) throws Exception {
+    Pageable pageable = PageRequest.of(page, BATCH_SIZE);
+    List<League> leagues = leagueRepository.findAll(pageable).getContent();
+
+    for (League league : leagues) {
+        String currentLogo = league.getLogo();
+
+        if (isFromOriginalDomain(currentLogo)) {
+            List<int[]> sizes = Arrays.asList(new int[] {100, 100}, new int[] {35, 35});
+            String updatedUrl = processAndUploadMultipleSizes("league-logos", currentLogo, sizes, "image/png");
+            league.setLogo(updatedUrl);
+        }
+    }
+
+    leagueRepository.saveAll(leagues);
+}
+```
+
+**트랜잭션을 건 이유**는 페이지 하나를 처리하는 동안 여러 엔티티를 갱신하기 때문이다. 중간에 예외가 나면 그 페이지의 변경을 통째로 되돌려, 절반만 새 주소를 가리키는 상태를 만들지 않는다. 실패한 페이지는 다음 실행에서 다시 시도된다.
+
+## 결과
+
+같은 로고를 적용 전후로 비교하면 다음과 같다.
+
+![적용 전 네트워크 탭 — 로고가 PNG로 한 장에 45.4KB, 91.2KB, 응답은 300ms 안팎](/images/posts/image-rendering-azure-blob/before.png#940x287)
+
+![적용 후 네트워크 탭 — 같은 로고가 13.4KB WebP, 응답 33ms](/images/posts/image-rendering-azure-blob/after.png#940x235)
+
+- **용량**: 91.2KB → 13.4KB (약 1/7)
+- **응답 시간**: 321ms → 33ms (약 1/10)
+
+숫자와 함께 구조도 바뀌었다. 이미지 요청이 더 이상 API 서버와 DB 커넥션을 쓰지 않으므로, 화면에 이미지가 늘어나도 목록 조회 API의 응답 시간이 같이 느려지지 않는다.
+
+## 정리
+
+이미지 서버를 따로 두는 일은 파일을 옮기는 작업처럼 보이지만, 실제로 손이 간 곳은 세 가지였다.
+
+- **경로 규칙**: 크기를 경로에 넣고 DB에는 기본 주소만 저장해, 크기가 늘어나도 스키마를 바꾸지 않게 했다.
+- **중복 실행 방지**: 원본 도메인을 확인해 이미 옮긴 대상은 건너뛰므로 배치를 다시 돌려도 같은 파일을 반복해서 올리지 않는다.
+- **실패 범위 제한**: 페이지 단위 트랜잭션으로 나눠, 한 페이지가 실패해도 이전 페이지의 결과는 남는다.
